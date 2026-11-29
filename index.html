@@ -385,7 +385,8 @@
                 </div>
                 <button type="button" onclick="switchTab('commission')" class="hero-meta mt-2 pt-2 w-full justify-center border-t border-theme" style="margin-top:0.75rem;padding-top:0.65rem;background:transparent;cursor:pointer;">
                     <span>季度佣金 <b id="display-commission-pool">$0</b></span>
-                    <span class="text-faint text-[10px] ml-1">詳情</span>
+                    <span class="text-faint">·</span>
+                    <span class="text-faint">÷3 月均 <b id="display-commission-monthly">$0</b></span>
                 </button>
             </div>
         </header>
@@ -407,6 +408,16 @@
                         </div>
                     </div>
                 </div>
+
+                <button type="button" onclick="switchTab('trips')" class="card rounded-xl px-4 py-3.5 w-full text-left">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <span class="text-[10px] text-muted block mb-1">旅程</span>
+                            <span class="text-[10px] text-faint" id="dash-trips-hint">機票酒店獨立記 · 唔影響月餘</span>
+                        </div>
+                        <span id="dash-trips-total" class="amount-total text-sm font-mono tracking-tight">$0</span>
+                    </div>
+                </button>
 
                 <!-- Month comparison -->
                 <div id="comparison-card" class="card rounded-xl px-4 py-3 hidden">
@@ -488,6 +499,34 @@
                 <p class="text-[10px] text-faint px-0.5">按季入帳，當儲蓄用途，唔計入每月餘額</p>
                 <button type="button" onclick="openCommissionModal()" class="w-full py-2.5 rounded-xl text-xs font-medium btn-accent">記一筆佣金</button>
                 <div id="commission-list" class="space-y-2"></div>
+            </section>
+
+            <!-- TRIPS -->
+            <section id="view-trips" class="hidden space-y-3">
+                <div class="px-0.5 flex items-center justify-between">
+                    <h2 class="text-sm font-semibold text-primary">旅程</h2>
+                    <span id="trips-all-total" class="amount-total text-sm font-mono">$0</span>
+                </div>
+                <p class="text-[10px] text-faint px-0.5">每次旅行獨立記帳，合計只作參考，唔計入每月餘額</p>
+                <button type="button" onclick="openTripModal()" class="w-full py-2.5 rounded-xl text-xs font-medium btn-accent">新增旅程</button>
+                <div id="trips-list" class="space-y-2"></div>
+            </section>
+
+            <section id="view-trip-detail" class="hidden space-y-3">
+                <div class="px-0.5 flex items-center gap-2">
+                    <button type="button" onclick="switchTab('trips')" class="w-7 h-7 flex items-center justify-center text-muted"><i class="fa-solid fa-chevron-left text-[10px]"></i></button>
+                    <div class="flex-1 min-w-0">
+                        <h2 id="trip-detail-title" class="text-sm font-semibold text-primary truncate">旅程</h2>
+                        <p id="trip-detail-meta" class="text-[10px] text-faint"></p>
+                    </div>
+                    <span id="trip-detail-total" class="amount-total text-sm font-mono shrink-0">$0</span>
+                </div>
+                <div class="flex gap-2">
+                    <button type="button" onclick="openTripExpenseModal()" class="flex-1 py-2.5 rounded-xl text-xs font-medium btn-accent">記一筆支出</button>
+                    <button type="button" onclick="editCurrentTrip()" class="px-3 py-2.5 rounded-xl text-xs font-medium bar-track text-secondary border border-theme">編輯</button>
+                    <button type="button" onclick="deleteCurrentTrip()" class="px-3 py-2.5 rounded-xl text-xs font-medium bar-track text-secondary border border-theme">刪除</button>
+                </div>
+                <div id="trip-expense-list" class="space-y-2"></div>
             </section>
 
             <!-- CREDIT CARD STATEMENTS (independent page) -->
@@ -876,6 +915,93 @@
         </div>
     </div>
 
+
+    <!-- TRIP MODAL -->
+    <div id="trip-modal" class="modal-backdrop fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4 backdrop-blur-sm">
+        <div class="modal-panel w-full max-w-md rounded-2xl p-6">
+            <div class="flex items-center justify-between mb-5">
+                <h3 id="trip-modal-title" class="text-sm font-semibold text-primary">新增旅程</h3>
+                <button onclick="closeTripModal()" class="text-muted hover:text-primary"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <form onsubmit="saveTrip(event)" class="space-y-3.5">
+                <input type="hidden" id="trip-edit-id">
+                <div>
+                    <label class="block text-[11px] font-medium text-muted mb-1.5">旅程名稱</label>
+                    <input type="text" id="trip-name" required
+                        class="w-full input-theme border border-theme rounded-xl px-3.5 py-3 text-sm text-primary focus:outline-none" placeholder="例如：東京五月">
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                    <div>
+                        <label class="block text-[11px] font-medium text-muted mb-1.5">開始日期</label>
+                        <input type="date" id="trip-start" class="w-full input-theme border border-theme rounded-xl px-3 py-3 text-sm text-primary focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-medium text-muted mb-1.5">結束日期</label>
+                        <input type="date" id="trip-end" class="w-full input-theme border border-theme rounded-xl px-3 py-3 text-sm text-primary focus:outline-none">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-[11px] font-medium text-muted mb-1.5">預算 <span class="text-faint">(選填)</span></label>
+                    <input type="number" id="trip-budget" min="0" step="any"
+                        class="w-full input-theme border border-theme rounded-xl px-3.5 py-3 text-sm text-primary font-mono focus:outline-none" placeholder="0">
+                </div>
+                <div>
+                    <label class="block text-[11px] font-medium text-muted mb-1.5">備註 <span class="text-faint">(選填)</span></label>
+                    <input type="text" id="trip-note"
+                        class="w-full input-theme border border-theme rounded-xl px-3.5 py-3 text-sm text-primary focus:outline-none" placeholder="選填">
+                </div>
+                <div class="flex gap-2 pt-1">
+                    <button type="button" onclick="closeTripModal()" class="flex-1 py-2.5 rounded-xl text-xs font-medium bar-track text-secondary border border-theme">取消</button>
+                    <button type="submit" class="flex-1 py-2.5 rounded-xl text-xs font-medium btn-accent">確認</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- TRIP EXPENSE MODAL -->
+    <div id="trip-expense-modal" class="modal-backdrop fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4 backdrop-blur-sm">
+        <div class="modal-panel w-full max-w-md rounded-2xl p-6">
+            <div class="flex items-center justify-between mb-5">
+                <h3 id="trip-expense-modal-title" class="text-sm font-semibold text-primary">記旅程支出</h3>
+                <button onclick="closeTripExpenseModal()" class="text-muted hover:text-primary"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <form onsubmit="saveTripExpense(event)" class="space-y-3.5">
+                <input type="hidden" id="trip-expense-edit-id">
+                <div>
+                    <label class="block text-[11px] font-medium text-muted mb-1.5">類別</label>
+                    <select id="trip-expense-category" class="w-full input-theme border border-theme rounded-xl px-3.5 py-3 text-sm text-primary focus:outline-none">
+                        <option value="機票">機票</option>
+                        <option value="酒店">酒店</option>
+                        <option value="交通">交通</option>
+                        <option value="餐飲">餐飲</option>
+                        <option value="門票">門票</option>
+                        <option value="購物">購物</option>
+                        <option value="其他">其他</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-[11px] font-medium text-muted mb-1.5">金額</label>
+                    <input type="number" id="trip-expense-amount" required min="0.01" step="any"
+                        class="w-full input-theme border border-theme rounded-xl px-3.5 py-3 text-sm text-primary font-mono focus:outline-none" placeholder="0">
+                </div>
+                <div>
+                    <label class="block text-[11px] font-medium text-muted mb-1.5">付款日期</label>
+                    <input type="date" id="trip-expense-date" required
+                        class="w-full input-theme border border-theme rounded-xl px-3.5 py-3 text-sm text-primary focus:outline-none">
+                </div>
+                <div>
+                    <label class="block text-[11px] font-medium text-muted mb-1.5">備註 <span class="text-faint">(選填)</span></label>
+                    <input type="text" id="trip-expense-note"
+                        class="w-full input-theme border border-theme rounded-xl px-3.5 py-3 text-sm text-primary focus:outline-none" placeholder="例如：ANA 來回">
+                </div>
+                <div class="flex gap-2 pt-1">
+                    <button type="button" onclick="closeTripExpenseModal()" class="flex-1 py-2.5 rounded-xl text-xs font-medium bar-track text-secondary border border-theme">取消</button>
+                    <button type="submit" class="flex-1 py-2.5 rounded-xl text-xs font-medium btn-accent">確認</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <!-- Application Script -->
     <script>
         const firebaseConfig = {
@@ -923,6 +1049,7 @@
             salary: 'ml_v3_salary',
             commissions: 'ml_v3_commissions',
             statements: 'ml_v3_statements',
+            trips: 'ml_v3_trips',
             currency: 'ml_v3_currency'
         };
 
@@ -948,9 +1075,11 @@
         let monthlySalary = parseFloat(localStorage.getItem(KEYS.salary)) || 0;
         let commissions = load(KEYS.commissions) || [];
         let statements = load(KEYS.statements) || [];
+        let trips = load(KEYS.trips) || [];
         let currentCurrency = localStorage.getItem(KEYS.currency) || 'HKD';
         let fxRates = { HKD: 1 }; // base HKD
         let currentTab = 'dashboard';
+        let currentTripId = null;
         let viewYear, viewMonth;
 
         function load(key) {
@@ -966,6 +1095,7 @@
             localStorage.setItem(KEYS.salary, monthlySalary);
             localStorage.setItem(KEYS.commissions, JSON.stringify(commissions));
             localStorage.setItem(KEYS.statements, JSON.stringify(statements));
+            localStorage.setItem(KEYS.trips, JSON.stringify(trips));
             localStorage.setItem(KEYS.currency, currentCurrency);
 
             if (currentUser && db) {
@@ -975,6 +1105,7 @@
                     salary: monthlySalary,
                     commissions: commissions,
                     statements: statements,
+                    trips: trips,
                     currency: currentCurrency,
                     updatedAt: firebase.firestore.FieldValue.serverTimestamp()
                 }, { merge: true }).catch(err => console.error("Cloud sync error:", err));
@@ -990,13 +1121,26 @@
                     fixedExpenses = Array.isArray(data.fixed) ? data.fixed : [];
                     monthlySalary = data.salary !== undefined ? parseFloat(data.salary) || 0 : 0;
                     commissions = Array.isArray(data.commissions) ? data.commissions : [];
+                    // 舊版單一佣金數字 → 轉成一筆記錄
+                    if (!commissions.length && data.commission && parseFloat(data.commission) > 0) {
+                        commissions = [{
+                            id: 'migrated-' + Date.now(),
+                            quarter: 'Q?',
+                            year: new Date().getFullYear(),
+                            amount: parseFloat(data.commission) || 0,
+                            date: new Date().toISOString().slice(0,10),
+                            note: '由舊版佣金欄位匯入'
+                        }];
+                    }
                     statements = Array.isArray(data.statements) ? data.statements : [];
+                    trips = Array.isArray(data.trips) ? data.trips : [];
                     currentCurrency = data.currency || 'HKD';
                     localStorage.setItem(KEYS.daily, JSON.stringify(dailyExpenses));
                     localStorage.setItem(KEYS.fixed, JSON.stringify(fixedExpenses));
                     localStorage.setItem(KEYS.salary, monthlySalary);
                     localStorage.setItem(KEYS.commissions, JSON.stringify(commissions));
                     localStorage.setItem(KEYS.statements, JSON.stringify(statements));
+                    localStorage.setItem(KEYS.trips, JSON.stringify(trips));
                     localStorage.setItem(KEYS.currency, currentCurrency);
                     render();
                     showToast('已從雲端同步');
@@ -1060,6 +1204,8 @@
             monthlySalary = 0;
             commissions = [];
             statements = [];
+            trips = [];
+            currentTripId = null;
             currentCurrency = 'HKD';
             try {
                 localStorage.removeItem(KEYS.daily);
@@ -1067,6 +1213,7 @@
                 localStorage.removeItem(KEYS.salary);
                 localStorage.removeItem(KEYS.commissions);
                 localStorage.removeItem(KEYS.statements);
+                localStorage.removeItem(KEYS.trips);
                 localStorage.setItem(KEYS.currency, 'HKD');
             } catch (_) {}
         }
@@ -1347,7 +1494,7 @@
 
         function switchTab(tab) {
             currentTab = tab;
-            ['dashboard', 'daily', 'fixed', 'commission', 'statement'].forEach(t => {
+            ['dashboard', 'daily', 'fixed', 'commission', 'statement', 'trips', 'trip-detail'].forEach(t => {
                 const btn = document.getElementById(`tab-${t}`);
                 const view = document.getElementById(`view-${t}`);
                 if (t === tab) {
@@ -1365,6 +1512,8 @@
             if (currentTab === 'fixed') openFixedModal();
             else if (currentTab === 'statement') openStatementModal();
             else if (currentTab === 'commission') openCommissionModal();
+            else if (currentTab === 'trips') openTripModal();
+            else if (currentTab === 'trip-detail') openTripExpenseModal();
             else openDailyModal();
         }
 
@@ -1390,12 +1539,20 @@
             const due = statementDueTotal();
             const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = money(val); };
             setTxt('display-commission-pool', pool);
+            setTxt('display-commission-monthly', pool / 3);
             setTxt('settle-pool-total', pool);
             setTxt('settle-due-total', due);
+            const tripSum = tripsTotalAll();
+            setTxt('dash-trips-total', tripSum);
+            setTxt('trips-all-total', tripSum);
+            const hint = document.getElementById('dash-trips-hint');
+            if (hint) hint.textContent = trips.length ? `${trips.length} 個旅程 · 唔影響月餘` : '機票酒店獨立記 · 唔影響月餘';
             renderDashboard();
             renderDailyList();
             renderFixedList();
             renderSettleLists();
+            renderTripsList();
+            renderTripDetail();
             saveAll();
         }
 
@@ -1705,6 +1862,7 @@
                 salary: monthlySalary,
                 commissions: commissions,
                 statements: statements,
+                trips: trips,
                 currency: currentCurrency,
                 daily: dailyExpenses,
                 fixed: fixedExpenses
@@ -1731,6 +1889,7 @@
                     if (data.salary !== undefined) monthlySalary = parseFloat(data.salary) || 0;
                     if (Array.isArray(data.commissions)) commissions = data.commissions;
                     if (Array.isArray(data.statements)) statements = data.statements;
+                    if (Array.isArray(data.trips)) trips = data.trips;
                     if (data.currency) currentCurrency = data.currency;
                     saveAll();
                     render();
@@ -2151,6 +2310,196 @@
             showToast(item.status === 'paid' ? '已標為已付' : '已標為未付');
         }
 
+
+        function tripExpensesTotal(trip) {
+            if (!trip || !Array.isArray(trip.expenses)) return 0;
+            return trip.expenses.reduce((s, x) => s + (parseFloat(x.amount) || 0), 0);
+        }
+        function tripsTotalAll() {
+            return trips.reduce((s, t) => s + tripExpensesTotal(t), 0);
+        }
+        function getTrip(id) {
+            return trips.find(t => t.id === id);
+        }
+        function openTripDetail(id) {
+            currentTripId = id;
+            switchTab('trip-detail');
+        }
+        function renderTripsList() {
+            const box = document.getElementById('trips-list');
+            if (!box) return;
+            if (!trips.length) {
+                box.innerHTML = `<div class="text-center py-10 border border-dashed border-theme rounded-2xl"><p class="text-xs text-muted">尚未有旅程</p><p class="text-[10px] text-faint mt-1">新增後可記機票、酒店等</p></div>`;
+                return;
+            }
+            const sorted = [...trips].sort((a, b) => (b.start || b.createdAt || '').localeCompare(a.start || a.createdAt || ''));
+            box.innerHTML = sorted.map(t => {
+                const total = tripExpensesTotal(t);
+                const dates = [t.start, t.end].filter(Boolean).join(' ~ ');
+                const budget = parseFloat(t.budget) || 0;
+                const budgetHint = budget > 0 ? ` · 預算 ${money(budget)}` : '';
+                return `
+                <button type="button" onclick="openTripDetail('${t.id}')" class="card rounded-xl px-3.5 py-3 w-full text-left flex items-center gap-3">
+                    <div class="flex-1 min-w-0">
+                        <div class="text-[13px] font-medium text-primary truncate">${t.name || '未命名旅程'}</div>
+                        <div class="text-[10px] text-muted mt-0.5">${dates || '未設日期'}${budgetHint} · ${(t.expenses||[]).length} 筆</div>
+                    </div>
+                    <span class="amount-total text-[13px] font-mono shrink-0">${money(total)}</span>
+                    <i class="fa-solid fa-chevron-right text-[10px] text-faint"></i>
+                </button>`;
+            }).join('');
+        }
+        function renderTripDetail() {
+            if (currentTab !== 'trip-detail' || !currentTripId) return;
+            const trip = getTrip(currentTripId);
+            if (!trip) { switchTab('trips'); return; }
+            const total = tripExpensesTotal(trip);
+            const title = document.getElementById('trip-detail-title');
+            const meta = document.getElementById('trip-detail-meta');
+            const totalEl = document.getElementById('trip-detail-total');
+            if (title) title.textContent = trip.name || '旅程';
+            if (totalEl) totalEl.textContent = money(total);
+            if (meta) {
+                const dates = [trip.start, trip.end].filter(Boolean).join(' ~ ');
+                const budget = parseFloat(trip.budget) || 0;
+                let m = dates || '未設日期';
+                if (budget > 0) m += ` · 預算 ${money(budget)} · 剩餘 ${money(budget - total)}`;
+                meta.textContent = m;
+            }
+            const box = document.getElementById('trip-expense-list');
+            if (!box) return;
+            const items = [...(trip.expenses || [])].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+            if (!items.length) {
+                box.innerHTML = `<div class="text-center py-10 border border-dashed border-theme rounded-2xl"><p class="text-xs text-muted">尚未有支出</p></div>`;
+                return;
+            }
+            box.innerHTML = items.map(item => `
+                <div class="card rounded-xl px-3.5 py-3 flex items-center gap-3">
+                    <div class="flex-1 min-w-0">
+                        <div class="text-[13px] font-medium text-primary truncate">${item.note || item.category}</div>
+                        <div class="text-[10px] text-muted mt-0.5">${item.category || ''} · ${item.date || ''}</div>
+                    </div>
+                    <span class="amount-expense text-[13px] font-mono shrink-0">${money(item.amount, { neg: true })}</span>
+                    <button onclick="editTripExpense('${item.id}')" class="w-7 h-7 flex items-center justify-center text-muted"><i class="fa-solid fa-pen text-[10px]"></i></button>
+                    <button onclick="deleteTripExpense('${item.id}')" class="w-7 h-7 flex items-center justify-center text-muted hover:danger"><i class="fa-solid fa-trash-can text-[10px]"></i></button>
+                </div>
+            `).join('');
+        }
+
+        function openTripModal(editItem = null) {
+            document.getElementById('trip-modal').querySelector('form').reset();
+            document.getElementById('trip-edit-id').value = '';
+            if (editItem) {
+                document.getElementById('trip-modal-title').textContent = '編輯旅程';
+                document.getElementById('trip-edit-id').value = editItem.id;
+                document.getElementById('trip-name').value = editItem.name || '';
+                document.getElementById('trip-start').value = editItem.start || '';
+                document.getElementById('trip-end').value = editItem.end || '';
+                document.getElementById('trip-budget').value = editItem.budget || '';
+                document.getElementById('trip-note').value = editItem.note || '';
+            } else {
+                document.getElementById('trip-modal-title').textContent = '新增旅程';
+            }
+            document.getElementById('trip-modal').classList.add('open');
+        }
+        function closeTripModal() { document.getElementById('trip-modal').classList.remove('open'); }
+        function saveTrip(e) {
+            e.preventDefault();
+            const id = document.getElementById('trip-edit-id').value;
+            const data = {
+                id: id || Date.now().toString(),
+                name: document.getElementById('trip-name').value.trim(),
+                start: document.getElementById('trip-start').value,
+                end: document.getElementById('trip-end').value,
+                budget: parseFloat(document.getElementById('trip-budget').value) || 0,
+                note: document.getElementById('trip-note').value.trim(),
+                expenses: id ? ((getTrip(id) || {}).expenses || []) : [],
+                createdAt: id ? ((getTrip(id) || {}).createdAt || offsetDate(0)) : offsetDate(0)
+            };
+            if (id) {
+                const i = trips.findIndex(x => x.id === id);
+                if (i !== -1) trips[i] = data;
+                showToast('已更新旅程');
+            } else {
+                trips.push(data);
+                showToast('已新增旅程');
+            }
+            closeTripModal();
+            render();
+            if (!id) openTripDetail(data.id);
+        }
+        function editCurrentTrip() {
+            const t = getTrip(currentTripId);
+            if (t) openTripModal(t);
+        }
+        function deleteCurrentTrip() {
+            if (!currentTripId) return;
+            if (!confirm('刪除呢個旅程同埋所有支出？')) return;
+            deleteTrip(currentTripId);
+        }
+        function deleteTrip(id) {
+            trips = trips.filter(x => x.id !== id);
+            if (currentTripId === id) { currentTripId = null; switchTab('trips'); }
+            else render();
+            showToast('已刪除旅程');
+        }
+
+        function openTripExpenseModal(editItem = null) {
+            if (!currentTripId) return showToast('請先選擇旅程');
+            document.getElementById('trip-expense-modal').querySelector('form').reset();
+            document.getElementById('trip-expense-edit-id').value = '';
+            if (editItem) {
+                document.getElementById('trip-expense-modal-title').textContent = '編輯支出';
+                document.getElementById('trip-expense-edit-id').value = editItem.id;
+                document.getElementById('trip-expense-category').value = editItem.category || '其他';
+                document.getElementById('trip-expense-amount').value = editItem.amount;
+                document.getElementById('trip-expense-date').value = editItem.date || '';
+                document.getElementById('trip-expense-note').value = editItem.note || '';
+            } else {
+                document.getElementById('trip-expense-modal-title').textContent = '記旅程支出';
+                document.getElementById('trip-expense-date').value = offsetDate(0);
+            }
+            document.getElementById('trip-expense-modal').classList.add('open');
+        }
+        function closeTripExpenseModal() { document.getElementById('trip-expense-modal').classList.remove('open'); }
+        function saveTripExpense(e) {
+            e.preventDefault();
+            const trip = getTrip(currentTripId);
+            if (!trip) return;
+            if (!Array.isArray(trip.expenses)) trip.expenses = [];
+            const id = document.getElementById('trip-expense-edit-id').value;
+            const data = {
+                id: id || Date.now().toString(),
+                category: document.getElementById('trip-expense-category').value,
+                amount: parseFloat(document.getElementById('trip-expense-amount').value) || 0,
+                date: document.getElementById('trip-expense-date').value,
+                note: document.getElementById('trip-expense-note').value.trim()
+            };
+            if (id) {
+                const i = trip.expenses.findIndex(x => x.id === id);
+                if (i !== -1) trip.expenses[i] = data;
+                showToast('已更新');
+            } else {
+                trip.expenses.push(data);
+                showToast('已記支出');
+            }
+            closeTripExpenseModal();
+            render();
+        }
+        function editTripExpense(id) {
+            const trip = getTrip(currentTripId);
+            if (!trip) return;
+            const item = (trip.expenses || []).find(x => x.id === id);
+            if (item) openTripExpenseModal(item);
+        }
+        function deleteTripExpense(id) {
+            const trip = getTrip(currentTripId);
+            if (!trip) return;
+            trip.expenses = (trip.expenses || []).filter(x => x.id !== id);
+            render();
+            showToast('已刪除');
+        }
+
         window.onload = () => {
             initViewMonth();
             updateThemeButtons();
@@ -2158,7 +2507,7 @@
             render();
         };
 
-        ['settings-modal', 'daily-modal', 'fixed-modal', 'commission-modal', 'statement-modal'].forEach(id => {
+        ['settings-modal', 'daily-modal', 'fixed-modal', 'commission-modal', 'statement-modal', 'trip-modal', 'trip-expense-modal'].forEach(id => {
             const el = document.getElementById(id);
             if (el) {
                 el.addEventListener('click', e => {
