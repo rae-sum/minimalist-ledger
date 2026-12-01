@@ -983,9 +983,16 @@
                         class="w-full input-theme border border-theme rounded-xl px-3.5 py-3 text-sm text-primary font-mono focus:outline-none" placeholder="0">
                 </div>
                 <div>
-                    <label class="block text-[11px] font-medium text-muted mb-1.5">付款日期</label>
+                    <label class="block text-[11px] font-medium text-muted mb-1.5">預訂日期</label>
                     <input type="date" id="trip-expense-date" required
                         class="w-full input-theme border border-theme rounded-xl px-3.5 py-3 text-sm text-primary focus:outline-none">
+                </div>
+                <div>
+                    <label class="block text-[11px] font-medium text-muted mb-1.5">狀態</label>
+                    <select id="trip-expense-status" class="w-full input-theme border border-theme rounded-xl px-3.5 py-3 text-sm text-primary focus:outline-none">
+                        <option value="unpaid">未付</option>
+                        <option value="paid">已付</option>
+                    </select>
                 </div>
                 <div>
                     <label class="block text-[11px] font-medium text-muted mb-1.5">備註 <span class="text-faint">(選填)</span></label>
@@ -2077,7 +2084,7 @@
         }
 
         function deleteDaily(id) {
-            if (!confirm('確定刪除呢筆記錄？')) return;
+            if (!confirm('確認刪除')) return;
             dailyExpenses = dailyExpenses.filter(x => x.id !== id);
             render();
             showToast('已刪除');
@@ -2148,7 +2155,7 @@
         }
 
         function deleteFixed(id) {
-            if (!confirm('確定刪除呢筆固定開支？')) return;
+            if (!confirm('確認刪除')) return;
             fixedExpenses = fixedExpenses.filter(x => x.id !== id);
             render();
             showToast('已刪除');
@@ -2248,7 +2255,7 @@
             if (item) openCommissionModal(item);
         }
         function deleteCommission(id) {
-            if (!confirm('確定刪除呢筆佣金記錄？')) return;
+            if (!confirm('確認刪除')) return;
             commissions = commissions.filter(x => x.id !== id);
             render();
             showToast('已刪除');
@@ -2303,7 +2310,7 @@
             if (item) openStatementModal(item);
         }
         function deleteStatement(id) {
-            if (!confirm('確定刪除呢筆結單？')) return;
+            if (!confirm('確認刪除')) return;
             statements = statements.filter(x => x.id !== id);
             render();
             showToast('已刪除');
@@ -2379,17 +2386,19 @@
                 box.innerHTML = `<div class="text-center py-10 border border-dashed border-theme rounded-2xl"><p class="text-xs text-muted">尚未有支出</p></div>`;
                 return;
             }
-            box.innerHTML = items.map(item => `
+            box.innerHTML = items.map(item => {
+                const paid = item.status === 'paid';
+                return `
                 <div class="card rounded-xl px-3.5 py-3 flex items-center gap-3">
                     <div class="flex-1 min-w-0">
                         <div class="text-[13px] font-medium text-primary truncate">${item.note || item.category}</div>
-                        <div class="text-[10px] text-muted mt-0.5">${item.category || ''} · ${item.date || ''}</div>
+                        <div class="text-[10px] text-muted mt-0.5">${item.category || ''} · ${item.date || ''} · ${paid ? '已付' : '未付'}</div>
                     </div>
-                    <span class="amount-expense text-[13px] font-mono shrink-0">${money(item.amount, { neg: true })}</span>
+                    <span class="${paid ? 'amount-muted' : 'amount-expense'} text-[13px] font-mono shrink-0">${money(item.amount, { neg: true })}</span>
                     <button onclick="editTripExpense('${item.id}')" class="w-7 h-7 flex items-center justify-center text-muted"><i class="fa-solid fa-pen text-[10px]"></i></button>
                     <button onclick="deleteTripExpense('${item.id}')" class="w-7 h-7 flex items-center justify-center text-muted hover:danger"><i class="fa-solid fa-trash-can text-[10px]"></i></button>
-                </div>
-            `).join('');
+                </div>`;
+            }).join('');
         }
 
         function openTripModal(editItem = null) {
@@ -2440,7 +2449,7 @@
         }
         function deleteCurrentTrip() {
             if (!currentTripId) return;
-            if (!confirm('刪除呢個旅程同埋所有支出？')) return;
+            if (!confirm('確認刪除')) return;
             deleteTrip(currentTripId);
         }
         function deleteTrip(id) {
@@ -2460,10 +2469,12 @@
                 document.getElementById('trip-expense-category').value = editItem.category || '其他';
                 document.getElementById('trip-expense-amount').value = editItem.amount;
                 document.getElementById('trip-expense-date').value = editItem.date || '';
+                document.getElementById('trip-expense-status').value = editItem.status || 'unpaid';
                 document.getElementById('trip-expense-note').value = editItem.note || '';
             } else {
                 document.getElementById('trip-expense-modal-title').textContent = '記旅程支出';
                 document.getElementById('trip-expense-date').value = offsetDate(0);
+                document.getElementById('trip-expense-status').value = 'unpaid';
             }
             document.getElementById('trip-expense-modal').classList.add('open');
         }
@@ -2479,6 +2490,7 @@
                 category: document.getElementById('trip-expense-category').value,
                 amount: parseFloat(document.getElementById('trip-expense-amount').value) || 0,
                 date: document.getElementById('trip-expense-date').value,
+                status: document.getElementById('trip-expense-status').value || 'unpaid',
                 note: document.getElementById('trip-expense-note').value.trim()
             };
             if (id) {
@@ -2499,7 +2511,7 @@
             if (item) openTripExpenseModal(item);
         }
         function deleteTripExpense(id) {
-            if (!confirm('確定刪除呢筆旅程支出？')) return;
+            if (!confirm('確認刪除')) return;
             const trip = getTrip(currentTripId);
             if (!trip) return;
             trip.expenses = (trip.expenses || []).filter(x => x.id !== id);
