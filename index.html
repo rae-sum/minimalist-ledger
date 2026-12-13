@@ -1741,12 +1741,31 @@
             });
         }
 
+        function fixedAppliesToMonth(item, ym) {
+            if (!item) return false;
+            const cycle = item.cycle || 'monthly';
+            const start = (item.date || '').slice(0, 7); // YYYY-MM
+            // 未到開始月份則不顯示
+            if (start && start > ym) return false;
+            if (cycle === 'yearly') {
+                // 每年：只在同月顯示（例如每年 4 月保險）
+                if (!item.date || item.date.length < 7) return true;
+                return item.date.slice(5, 7) === ym.slice(5, 7);
+            }
+            // monthly 或未填：每個月份都顯示
+            return true;
+        }
+
         function renderFixedList() {
             const container = document.getElementById('fixed-list');
             container.innerHTML = '';
             const ym = getViewYM();
-            const monthItems = fixedExpenses.filter(item => item.date && item.date.startsWith(ym));
-            const monthTotal = monthItems.reduce((s, x) => s + toBook(x.amount, x.currency), 0);
+            // 每月循環：所有月份都顯示；每年：只在對應月份
+            const monthItems = fixedExpenses.filter(item => fixedAppliesToMonth(item, ym));
+            const monthTotal = monthItems.reduce((s, x) => {
+                const amt = toBook(x.amount, x.currency);
+                return s + ((x.cycle === 'yearly') ? amt : amt);
+            }, 0);
             const totalEl = document.getElementById('fixed-month-total');
             if (totalEl) totalEl.textContent = money(monthTotal, { neg: true });
             const q = (document.getElementById('fixed-search')?.value || '').trim().toLowerCase();
@@ -1768,65 +1787,41 @@
                 return;
             }
 
-            const groups = {};
-            filtered.forEach(item => {
-                if (!groups[item.date]) groups[item.date] = [];
-                groups[item.date].push(item);
-            });
-
-            const dates = Object.keys(groups).sort((a, b) => new Date(b) - new Date(a));
-            const weekdays = ['日', '一', '二', '三', '四', '五', '六'];
-
-            dates.forEach((date, i) => {
-                const items = groups[date].sort((a, b) => b.amount - a.amount);
-                const dayTotal = items.reduce((s, x) => s + toBook(x.amount, x.currency), 0);
-                const d = new Date(date + 'T00:00:00');
-                const label = `${date.slice(8)} 日（週${weekdays[d.getDay()]}）`;
-                const groupId = `fixed-day-${date}`;
-                const isToday = date === offsetDate(0);
-                const openClass = (q || isToday) ? ' open' : '';
-
-                const group = document.createElement('div');
-                group.id = groupId;
-                group.className = `day-group card rounded-xl overflow-hidden card-enter${openClass}`;
-                group.style.animationDelay = `${i * 30}ms`;
-
-                const itemsHtml = items.map(item => {
-                    const cycleLabel = item.cycle === 'monthly' ? '每月' : '每年';
-                    const iconClass = iconFixedItem(item);
-                    return `
-                        <div class="flex items-center gap-3 px-3.5 py-2.5 border-t border-theme">
-                            <div class="w-8 h-8 rounded-lg icon-box flex items-center justify-center shrink-0">
-                                <i class="${iconClass} text-[10px]"></i>
-                            </div>
-                            <div class="flex-1 min-w-0">
-                                <div class="text-[13px] font-medium text-primary truncate">${item.name}</div>
-                                <div class="text-[10px] text-muted mt-0.5">${item.category || '未分類'} · ${cycleLabel}</div>
-                            </div>
-                            <span class="amount-expense text-[13px] tracking-tight shrink-0">${money(item.amount, { neg: true, currency: item.currency || currentCurrency })}</span>
-                            <button onclick="event.stopPropagation(); editFixed('${item.id}')" class="w-7 h-7 flex items-center justify-center text-muted hover:text-primary transition-colors rounded-lg shrink-0">
-                                <i class="fa-solid fa-pen text-[10px]"></i>
-                            </button>
-                            <button onclick="event.stopPropagation(); deleteFixed('${item.id}')" class="w-7 h-7 flex items-center justify-center text-muted hover:danger transition-colors rounded-lg shrink-0">
-                                <i class="fa-solid fa-trash-can text-[10px]"></i>
-                            </button>
+            // 單一列表（固定開支以項目為主，唔再只按記帳日隱藏）
+            filtered.sort((a, b) => (toBook(b.amount, b.currency) - toBook(a.amount, a.currency)));
+            const group = document.createElement('div');
+            group.className = 'day-group card rounded-xl overflow-hidden card-enter open';
+            const itemsHtml = filtered.map(item => {
+                const cycleLabel = item.cycle === 'yearly' ? '每年' : '每月';
+                const iconClass = iconFixedItem(item);
+                const startHint = item.date ? ` · 由 ${item.date.slice(0, 7)}` : '';
+                return `
+                    <div class="flex items-center gap-3 px-3.5 py-2.5 border-t border-theme first:border-t-0">
+                        <div class="w-8 h-8 rounded-lg icon-box flex items-center justify-center shrink-0">
+                            <i class="${iconClass} text-[10px]"></i>
                         </div>
-                    `;
-                }).join('');
-
-                group.innerHTML = `
-                    <button type="button" onclick="toggleDayGroup('${groupId}')"
-                        class="w-full flex items-center gap-3 px-3.5 py-3.5 text-left hover:opacity-90 transition-opacity">
                         <div class="flex-1 min-w-0">
-                            <div class="text-[13px] font-medium text-primary">${label}</div>
+                            <div class="text-[13px] font-medium text-primary truncate">${item.name}</div>
+                            <div class="text-[10px] text-muted mt-0.5">${item.category || '未分類'} · ${cycleLabel}${startHint}</div>
                         </div>
-                        <span class="amount-total text-[14px] tracking-tight font-mono">${money(dayTotal, { neg: true })}</span>
-                        <i class="fa-solid fa-chevron-down text-[10px] text-muted day-chevron ml-1"></i>
-                    </button>
-                    <div class="day-group-body">${itemsHtml}</div>
+                        <span class="amount-expense text-[13px] tracking-tight shrink-0">${money(item.amount, { neg: true, currency: item.currency || currentCurrency })}</span>
+                        <button onclick="event.stopPropagation(); editFixed('${item.id}')" class="w-7 h-7 flex items-center justify-center text-muted hover:text-primary transition-colors rounded-lg shrink-0">
+                            <i class="fa-solid fa-pen text-[10px]"></i>
+                        </button>
+                        <button onclick="event.stopPropagation(); deleteFixed('${item.id}')" class="w-7 h-7 flex items-center justify-center text-muted hover:danger transition-colors rounded-lg shrink-0">
+                            <i class="fa-solid fa-trash-can text-[10px]"></i>
+                        </button>
+                    </div>
                 `;
-                container.appendChild(group);
-            });
+            }).join('');
+            group.innerHTML = `
+                <div class="px-3.5 py-3 flex items-center justify-between">
+                    <div class="text-[13px] font-medium text-primary">本月固定</div>
+                    <span class="amount-total text-[14px] tracking-tight font-mono">${money(monthTotal, { neg: true })}</span>
+                </div>
+                <div>${itemsHtml}</div>
+            `;
+            container.appendChild(group);
         }
 
         function setTheme(theme) {
