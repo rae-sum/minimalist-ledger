@@ -1794,7 +1794,6 @@
             const itemsHtml = filtered.map(item => {
                 const cycleLabel = item.cycle === 'yearly' ? '每年' : '每月';
                 const iconClass = iconFixedItem(item);
-                const startHint = item.date ? ` · 由 ${item.date.slice(0, 7)}` : '';
                 return `
                     <div class="flex items-center gap-3 px-3.5 py-2.5 border-t border-theme first:border-t-0">
                         <div class="w-8 h-8 rounded-lg icon-box flex items-center justify-center shrink-0">
@@ -1802,7 +1801,7 @@
                         </div>
                         <div class="flex-1 min-w-0">
                             <div class="text-[13px] font-medium text-primary truncate">${item.name}</div>
-                            <div class="text-[10px] text-muted mt-0.5">${item.category || '未分類'} · ${cycleLabel}${startHint}</div>
+                            <div class="text-[10px] text-muted mt-0.5">${item.category || '未分類'} · ${cycleLabel}</div>
                         </div>
                         <span class="amount-expense text-[13px] tracking-tight shrink-0">${money(item.amount, { neg: true, currency: item.currency || currentCurrency })}</span>
                         <button onclick="event.stopPropagation(); editFixed('${item.id}')" class="w-7 h-7 flex items-center justify-center text-muted hover:text-primary transition-colors rounded-lg shrink-0">
