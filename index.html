@@ -2098,6 +2098,7 @@
             const title = document.getElementById('fixed-modal-title');
             document.getElementById('fixed-modal').querySelector('form').reset();
             document.getElementById('fixed-edit-id').value = '';
+            const viewYM = getViewYM();
 
             if (editItem) {
                 title.textContent = '編輯固定開支';
@@ -2107,10 +2108,22 @@
                 document.getElementById('fixed-cycle').value = editItem.cycle;
                 document.getElementById('fixed-category').value = editItem.category || '租金';
                 document.getElementById('fixed-currency').value = editItem.currency || currentCurrency;
-                fixedCalSelected = editItem.date || offsetDate(0);
+                // 每月項目：日曆跟而家睇緊嘅月份（例如 12 月），唔跳去建立時嘅 11 月
+                if ((editItem.cycle || 'monthly') === 'monthly') {
+                    let day = 1;
+                    if (editItem.date && editItem.date.length >= 10) {
+                        day = parseInt(editItem.date.slice(8, 10), 10) || 1;
+                    }
+                    const [vy, vm] = viewYM.split('-').map(Number);
+                    const dim = new Date(vy, vm, 0).getDate();
+                    day = Math.min(Math.max(day, 1), dim);
+                    fixedCalSelected = `${viewYM}-${String(day).padStart(2, '0')}`;
+                } else {
+                    fixedCalSelected = editItem.date || `${viewYM}-01`;
+                }
             } else {
                 title.textContent = '新增固定開支';
-                const defaultDay = isCurrentMonth() ? offsetDate(0) : `${getViewYM()}-01`;
+                const defaultDay = isCurrentMonth() ? offsetDate(0) : `${viewYM}-01`;
                 fixedCalSelected = defaultDay;
                 document.getElementById('fixed-currency').value = currentCurrency;
             }
@@ -2131,12 +2144,22 @@
         function saveFixed(e) {
             e.preventDefault();
             const id = document.getElementById('fixed-edit-id').value;
+            const cycle = document.getElementById('fixed-cycle').value;
+            let dateVal = document.getElementById('fixed-date').value;
+            // 每月項目：保留原本「開始月份」，只更新日子，避免喺 12 月編輯後變成從 12 月先開始
+            if (id && cycle === 'monthly') {
+                const prev = fixedExpenses.find(x => x.id === id);
+                if (prev && prev.date && prev.date.length >= 7) {
+                    const day = (dateVal && dateVal.length >= 10) ? dateVal.slice(8, 10) : prev.date.slice(8, 10);
+                    dateVal = prev.date.slice(0, 7) + '-' + day;
+                }
+            }
             const data = {
                 id: id || Date.now().toString(),
                 name: document.getElementById('fixed-name').value.trim(),
                 amount: parseFloat(document.getElementById('fixed-amount').value),
-                cycle: document.getElementById('fixed-cycle').value,
-                date: document.getElementById('fixed-date').value,
+                cycle: cycle,
+                date: dateVal,
                 category: document.getElementById('fixed-category').value,
                 currency: (document.getElementById('fixed-currency') || {}).value || currentCurrency
             };
