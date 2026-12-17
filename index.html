@@ -1787,8 +1787,13 @@
                 return;
             }
 
-            // 單一列表（固定開支以項目為主，唔再只按記帳日隱藏）
-            filtered.sort((a, b) => (toBook(b.amount, b.currency) - toBook(a.amount, a.currency)));
+            // 按日期排序：較新日期在上
+            filtered.sort((a, b) => {
+                const da = a.date || '';
+                const db = b.date || '';
+                if (db !== da) return db.localeCompare(da);
+                return toBook(b.amount, b.currency) - toBook(a.amount, a.currency);
+            });
             const group = document.createElement('div');
             group.className = 'day-group card rounded-xl overflow-hidden card-enter open';
             const itemsHtml = filtered.map(item => {
@@ -2434,7 +2439,18 @@
                 groups[cat].push(item);
             });
 
+            const latestIn = (cat) => {
+                let max = '';
+                (groups[cat] || []).forEach(x => {
+                    if ((x.date || '') > max) max = x.date || '';
+                });
+                return max;
+            };
+            // 類別組：有較新日期嘅組排前；組內項目同樣日期新在上
             const catKeys = Object.keys(groups).sort((a, b) => {
+                const da = latestIn(a);
+                const db = latestIn(b);
+                if (db !== da) return db.localeCompare(da);
                 const ia = TRIP_CAT_ORDER.indexOf(a);
                 const ib = TRIP_CAT_ORDER.indexOf(b);
                 const oa = ia === -1 ? 999 : ia;
